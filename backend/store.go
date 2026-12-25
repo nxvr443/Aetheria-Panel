@@ -20,6 +20,7 @@ type UserRecord struct {
 	Password  string `json:"password"`
 	CreatedAt string `json:"created_at"`
 	Enabled   bool   `json:"enabled"`
+	ExpiresAt int64  `json:"expires_at,omitempty"`
 }
 
 // PublicUser omits raw password material for API responses.
@@ -27,13 +28,23 @@ type PublicUser struct {
 	ID        string `json:"id"`
 	CreatedAt string `json:"created_at"`
 	Enabled   bool   `json:"enabled"`
+	ExpiresAt int64  `json:"expires_at,omitempty"`
+}
+
+// IsUserActive reports whether a user is enabled and has not expired.
+func IsUserActive(u UserRecord, now int64) bool {
+	if !u.Enabled {
+		return false
+	}
+	return u.ExpiresAt == 0 || u.ExpiresAt > now
 }
 
 // BotConfig holds managed Telegram bot settings controlled from the panel.
 type BotConfig struct {
-	Enabled  bool    `json:"enabled"`
-	Token    string  `json:"token,omitempty"`
-	AdminIDs []int64 `json:"admin_ids"`
+	Enabled   bool             `json:"enabled"`
+	Token     string           `json:"token,omitempty"`
+	AdminIDs  []int64          `json:"admin_ids"`
+	Languages map[int64]string `json:"languages,omitempty"`
 }
 
 // PublicBotConfig masks the bot token for API responses.
@@ -123,8 +134,17 @@ func (s *Store) ListUsers() []PublicUser {
 			ID:        u.ID,
 			CreatedAt: u.CreatedAt,
 			Enabled:   u.Enabled,
+			ExpiresAt: u.ExpiresAt,
 		}
 	}
+	return out
+}
+
+func (s *Store) ListUserRecords() []UserRecord {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := make([]UserRecord, len(s.state.Users))
+	copy(out, s.state.Users)
 	return out
 }
 
@@ -142,9 +162,10 @@ func (s *Store) GetUser(id string) (UserRecord, bool) {
 func (s *Store) EnabledUsers() []UserRecord {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	now := time.Now().Unix()
 	var out []UserRecord
 	for _, u := range s.state.Users {
-		if u.Enabled {
+		if IsUserActive(u, now) {
 			out = append(out, u)
 		}
 	}
@@ -211,12 +232,81 @@ func (s *Store) DeleteUser(id string) (bool, error) {
 	return true, nil
 }
 
+func (s *Store) SetUserEnabled(id string, enabled bool) (UserRecord, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.state.Users {
+		if s.state.Users[i].ID == id {
+			s.state.Users[i].Enabled = enabled
+			if err := s.saveLocked(); err != nil {
+				return UserRecord{}, false, err
+			}
+			return s.state.Users[i], true, nil
+		}
+	}
+	return UserRecord{}, false, nil
+}
+
+func (s *Store) SetUserExpiresAt(id string, expiresAt int64) (UserRecord, bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.state.Users {
+		if s.state.Users[i].ID == id {
+			s.state.Users[i].ExpiresAt = expiresAt
+			if err := s.saveLocked(); err != nil {
+				return UserRecord{}, false, err
+			}
+			return s.state.Users[i], true, nil
+		}
+	}
+	return UserRecord{}, false, nil
+}
+
+func (s *Store) ExtendUser(id string, days int) (UserRecord, bool, error) {
+	if days <= 0 {
+		return UserRecord{}, false, errors.New("days must be positive")
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	now := time.Now().Unix()
+	for i := range s.state.Users {
+		if s.state.Users[i].ID == id {
+			base := s.state.Users[i].ExpiresAt
+			if base < now {
+				base = now
+			}
+			s.state.Users[i].ExpiresAt = base + int64(days)*86400
+			if err := s.saveLocked(); err != nil {
+				return UserRecord{}, false, err
+			}
+			return s.state.Users[i], true, nil
+		}
+	}
+	return UserRecord{}, false, nil
+}
+
 func (s *Store) GetBotConfig() BotConfig {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	cp := s.state.Bot
 	cp.AdminIDs = append([]int64(nil), s.state.Bot.AdminIDs...)
+	if s.state.Bot.Languages != nil {
+		cp.Languages = make(map[int64]string, len(s.state.Bot.Languages))
+		for k, v := range s.state.Bot.Languages {
+			cp.Languages[k] = v
+		}
+	}
 	return cp
+}
+
+func (s *Store) SetAdminLanguage(adminID int64, lang string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.state.Bot.Languages == nil {
+		s.state.Bot.Languages = make(map[int64]string)
+	}
+	s.state.Bot.Languages[adminID] = lang
+	return s.saveLocked()
 }
 
 func (s *Store) UpdateBotConfig(token string, keepToken bool, adminIDs []int64, enabled *bool) (BotConfig, error) {
