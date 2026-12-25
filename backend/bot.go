@@ -1082,6 +1082,6 @@ func buildAetheriaLink(u UserRecord, publicHost, publicPort, sni, pinSHA256 stri
 		q.Set("pinSHA256", p)
 		q.Set("insecure", "1")
 	}
-	auth := url.QueryEscape(u.ID) + ":" + url.QueryEscape(u.Password)
+	auth := url.UserPassword(u.ID, u.Password).String()
 	return fmt.Sprintf("aetheria://%s@%s:%s/?%s#%s", auth, host, port, q.Encode(), url.PathEscape(u.ID))
 }
