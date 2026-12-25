@@ -1,0 +1,1892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Aetheria Control</title>
+  <style>
+    :root {
+      --bg: #0b0c0e;
+      --surface: #121417;
+      --surface-hover: #171a1f;
+      --border: #22252a;
+      --border-strong: #32363e;
+      --text: #f1f3f5;
+      --text-secondary: #9aa0a6;
+      --text-muted: #6c727c;
+      --accent: #10b981;
+      --accent-soft: rgba(16, 185, 129, 0.12);
+      --tx: #94a3b8;
+      --tx-soft: rgba(148, 163, 184, 0.12);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.12);
+      --radius-sm: 4px;
+      --radius-md: 6px;
+      --radius-lg: 8px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      min-height: 100dvh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 34px;
+      padding: 0 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 140ms ease, border-color 140ms ease, transform 100ms ease;
+    }
+
+    .btn:hover {
+      background: var(--surface-hover);
+      border-color: #424752;
+    }
+
+    .btn:active {
+      transform: scale(0.98);
+    }
+
+    .btn:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #04130d;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: #14cf91;
+      border-color: #14cf91;
+    }
+
+    .btn-danger {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.32);
+      background: transparent;
+      height: 28px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+
+    .btn-danger:hover {
+      background: var(--danger-soft);
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    .btn-ghost {
+      border-color: transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      height: 28px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+
+    .btn-ghost:hover {
+      color: var(--text);
+      background: var(--surface-hover);
+      border-color: var(--border);
+    }
+
+    .btn-sm {
+      height: 28px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+
+    /* Inputs */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+
+    .input {
+      height: 36px;
+      padding: 0 11px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 140ms ease;
+    }
+
+    .input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .input:focus {
+      border-color: var(--accent);
+    }
+
+    .field-error {
+      font-size: 12px;
+      color: #f87171;
+      min-height: 16px;
+    }
+
+    /* Auth Gate */
+    .auth-screen {
+      min-height: 100dvh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .auth-panel {
+      width: 100%;
+      max-width: 400px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      padding: 32px 28px;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--text-muted);
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .status-dot.online {
+      background: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .status-dot.offline {
+      background: #4b5563;
+    }
+
+    .auth-title {
+      margin-top: 20px;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .auth-sub {
+      margin-top: 6px;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    .auth-form {
+      margin-top: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .auth-actions {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .auth-actions .btn {
+      width: 100%;
+      height: 36px;
+    }
+
+    /* Main Shell */
+    .shell {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 24px 48px;
+    }
+
+    .topbar {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 22px;
+      padding: 0 8px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-strong);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .badge.accent {
+      color: var(--accent);
+      border-color: rgba(16, 185, 129, 0.35);
+      background: var(--accent-soft);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .sync-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-right: 4px;
+      white-space: nowrap;
+    }
+
+    /* KPI Strip (single hairline container, no card soup) */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
+    }
+
+    .kpi-cell {
+      padding: 20px 20px 20px 0;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      min-width: 0;
+    }
+
+    .kpi-cell:not(:first-child) {
+      padding-left: 20px;
+    }
+
+    .kpi-cell:last-child {
+      border-right: none;
+    }
+
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+      line-height: 1.15;
+    }
+
+    .kpi-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Chart Section */
+    .chart-section {
+      padding: 24px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .legend {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 2px;
+      border-radius: 1px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      padding: 2px;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 140ms ease, color 140ms ease;
+    }
+
+    .segmented button.active {
+      background: #23272f;
+      color: var(--text);
+    }
+
+    .chart-wrap {
+      position: relative;
+      height: 230px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .chart-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .chart-tooltip {
+      position: absolute;
+      top: 12px;
+      pointer-events: none;
+      background: rgba(11, 12, 14, 0.94);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text);
+      line-height: 1.5;
+      min-width: 138px;
+    }
+
+    /* Tabs */
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      border-bottom: 1px solid var(--border);
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      position: relative;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 13px 12px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 140ms ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--text);
+    }
+
+    .tab-btn.active {
+      color: var(--text);
+    }
+
+    .tab-btn.active::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: -1px;
+      height: 2px;
+      background: var(--accent);
+    }
+
+    .tab-count {
+      margin-left: 5px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .tab-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 0;
+    }
+
+    .search-input {
+      height: 30px;
+      width: 210px;
+      padding: 0 10px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12px;
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-muted);
+    }
+
+    .search-input:focus {
+      border-color: var(--accent);
+    }
+
+    /* Tables */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+
+    thead th {
+      padding: 12px 14px 12px 0;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    tbody td {
+      padding: 13px 14px 13px 0;
+      font-size: 13px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover {
+      background: rgba(255, 255, 255, 0.018);
+    }
+
+    th.num, td.num {
+      text-align: right;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    td.actions {
+      text-align: right;
+      padding-right: 0;
+    }
+
+    .row-actions {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .user-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: 500;
+    }
+
+    .empty-row {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 36px 16px !important;
+      font-size: 13px;
+    }
+
+    /* Health grid */
+    .health-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      padding-top: 20px;
+    }
+
+    .health-block {
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      padding: 18px 20px;
+    }
+
+    .health-block h3 {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      color: var(--text);
+    }
+
+    .kv-list {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      row-gap: 10px;
+      column-gap: 20px;
+      font-size: 13px;
+    }
+
+    .kv-key {
+      color: var(--text-secondary);
+    }
+
+    .kv-val {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+
+    .code-box {
+      margin-top: 10px;
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #d1d5db;
+      overflow-x: auto;
+      white-space: pre;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 50;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 420px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      padding: 24px;
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 18px;
+    }
+
+    .modal-title {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .modal-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-foot {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 6px;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      z-index: 60;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+      color: #fecaca;
+    }
+
+    /* Responsive */
+    @media (max-width: 900px) {
+      .kpi-strip {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .kpi-cell:nth-child(2) {
+        border-right: none;
+      }
+      .kpi-cell:nth-child(3) {
+        padding-left: 0;
+        border-top: 1px solid var(--border);
+      }
+      .kpi-cell:nth-child(4) {
+        border-top: 1px solid var(--border);
+      }
+      .health-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .shell {
+        padding: 0 14px 36px;
+      }
+      .topbar {
+        height: auto;
+        padding: 12px 0;
+        flex-wrap: wrap;
+      }
+      .sync-label {
+        display: none;
+      }
+      .search-input {
+        width: 140px;
+      }
+      .kpi-value {
+        font-size: 20px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth Gate -->
+  <main id="authScreen" class="auth-screen">
+    <section class="auth-panel" aria-label="Connect to Aetheria Node">
+      <div class="brand-mark">
+        <span class="status-dot online"></span>
+        <span>Aetheria Control</span>
+      </div>
+      <h1 class="auth-title">Connect to panel</h1>
+      <p class="auth-sub">Connects to the local Aetheria-Panel backend, or preview with demo data.</p>
+
+      <form id="authForm" class="auth-form" novalidate>
+        <div id="probeBanner" class="badge" style="width: fit-content;">Checking local panel...</div>
+        <div id="endpointField" class="field">
+          <label for="apiUrlInput">Panel base URL</label>
+          <input id="apiUrlInput" class="input" type="url" placeholder="http://127.0.0.1:8080" autocomplete="off">
+          <div id="probeHint" class="field-error" style="color: var(--text-muted);"></div>
+        </div>
+        <div class="field">
+          <label for="apiSecretInput">Panel token (optional if unset)</label>
+          <input id="apiSecretInput" class="input" type="password" placeholder="PANEL_TOKEN" autocomplete="off">
+          <div id="authError" class="field-error" role="alert"></div>
+        </div>
+        <div class="auth-actions">
+          <button type="submit" class="btn btn-primary">Connect</button>
+          <button type="button" id="toggleEndpointBtn" class="btn btn-ghost hidden">Change endpoint</button>
+          <button type="button" id="demoBtn" class="btn">Preview demo data</button>
+        </div>
+      </form>
+    </section>
+  </main>
+
+  <!-- Dashboard Shell -->
+  <div id="appShell" class="shell hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="brand-mark">
+          <span id="nodeDot" class="status-dot online"></span>
+          <span>Aetheria</span>
+        </div>
+        <span id="modeBadge" class="badge accent">webrtc / strict</span>
+        <span id="privacyBadge" class="badge accent">privacy on</span>
+        <span id="demoBadge" class="badge hidden">demo mode</span>
+      </div>
+      <div class="topbar-right">
+        <span id="lastSync" class="sync-label">Waiting...</span>
+        <button type="button" id="refreshBtn" class="btn btn-sm">Refresh</button>
+        <button type="button" id="disconnectBtn" class="btn btn-sm">Disconnect</button>
+      </div>
+    </header>
+
+    <section class="kpi-strip" aria-label="Node telemetry summary">
+      <div class="kpi-cell">
+        <span class="kpi-label">Active clients</span>
+        <span id="kpiOnline" class="kpi-value">0</span>
+        <span id="kpiRegistered" class="kpi-sub">0 registered</span>
+      </div>
+      <div class="kpi-cell">
+        <span class="kpi-label">Download rate (RX)</span>
+        <span id="kpiRxRate" class="kpi-value">0 B/s</span>
+        <span id="kpiRxPeak" class="kpi-sub">peak 0 B/s</span>
+      </div>
+      <div class="kpi-cell">
+        <span class="kpi-label">Upload rate (TX)</span>
+        <span id="kpiTxRate" class="kpi-value">0 B/s</span>
+        <span id="kpiTxPeak" class="kpi-sub">peak 0 B/s</span>
+      </div>
+      <div class="kpi-cell">
+        <span class="kpi-label">Total transfer</span>
+        <span id="kpiTotal" class="kpi-value">0 B</span>
+        <span id="kpiToday" class="kpi-sub">today 0 B</span>
+      </div>
+    </section>
+
+    <section class="chart-section" aria-label="Throughput history">
+      <div class="section-head">
+        <div class="section-title">
+          <span>Throughput</span>
+          <span class="legend">
+            <span class="legend-item">
+              <span class="legend-swatch" style="background: var(--accent);"></span>
+              RX
+            </span>
+            <span class="legend-item">
+              <span class="legend-swatch" style="background: var(--tx);"></span>
+              TX
+            </span>
+          </span>
+        </div>
+        <div class="segmented" role="group" aria-label="History window">
+          <button type="button" data-range="live" class="active">1h live</button>
+          <button type="button" data-range="24h">24h</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="trafficCanvas"></canvas>
+        <div id="chartTooltip" class="chart-tooltip hidden"></div>
+      </div>
+    </section>
+
+    <div class="tabs-bar">
+      <nav class="tabs" role="tablist" aria-label="Control views">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="users">
+          Users<span id="usersCount" class="tab-count">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="streams">
+          Active streams<span id="streamsCount" class="tab-count">0</span>
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="health">
+          Node health
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="bot">
+          Telegram bot
+        </button>
+      </nav>
+      <div class="tab-toolbar" id="usersToolbar">
+        <input id="userSearch" class="search-input" type="search" placeholder="Filter users...">
+        <button type="button" id="addUserBtn" class="btn btn-primary btn-sm">Add user</button>
+      </div>
+    </div>
+
+    <!-- Users View -->
+    <section id="tabUsers" class="table-wrap" aria-label="Users table">
+      <table>
+        <thead>
+          <tr>
+            <th>User ID</th>
+            <th>Status</th>
+            <th class="num">RX</th>
+            <th class="num">TX</th>
+            <th class="num">Total</th>
+            <th class="num">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="usersBody"></tbody>
+      </table>
+    </section>
+
+    <!-- Streams View -->
+    <section id="tabStreams" class="table-wrap hidden" aria-label="Active streams table">
+      <table>
+        <thead>
+          <tr>
+            <th>User</th>
+            <th>State</th>
+            <th>Target</th>
+            <th class="num">RX</th>
+            <th class="num">TX</th>
+            <th class="num">Duration</th>
+          </tr>
+        </thead>
+        <tbody id="streamsBody"></tbody>
+      </table>
+    </section>
+
+    <!-- Health View -->
+    <section id="tabHealth" class="hidden" aria-label="Node health details">
+      <div class="health-grid">
+        <div class="health-block">
+          <h3>Runtime</h3>
+          <dl class="kv-list">
+            <dt class="kv-key">Status</dt>
+            <dd id="healthStatus" class="kv-val">-</dd>
+            <dt class="kv-key">Version</dt>
+            <dd id="healthVersion" class="kv-val">-</dd>
+            <dt class="kv-key">Transport mode</dt>
+            <dd id="healthObfs" class="kv-val">-</dd>
+            <dt class="kv-key">Strict STUN gate</dt>
+            <dd id="healthStrict" class="kv-val">-</dd>
+            <dt class="kv-key">Uptime</dt>
+            <dd id="healthUptime" class="kv-val">-</dd>
+            <dt class="kv-key">API endpoint</dt>
+            <dd id="healthEndpoint" class="kv-val">-</dd>
+            <dt class="kv-key">Stream privacy mode</dt>
+            <dd class="kv-val"><button type="button" id="privacyToggleBtn" class="btn btn-sm">Hide targets: ON</button></dd>
+          </dl>
+        </div>
+        <div class="health-block">
+          <h3>API Quick Check</h3>
+          <p style="color: var(--text-secondary); font-size: 13px;">Verify node status directly from loopback without exposing the secret in query strings.</p>
+          <pre id="curlSnippet" class="code-box"></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- Telegram Bot View -->
+    <section id="tabBot" class="hidden" aria-label="Managed Telegram bot settings">
+      <div class="health-grid">
+        <div class="health-block">
+          <h3>Bot status</h3>
+          <dl class="kv-list">
+            <dt class="kv-key">State</dt>
+            <dd id="botStateVal" class="kv-val">stopped</dd>
+            <dt class="kv-key">Token configured</dt>
+            <dd id="botTokenVal" class="kv-val">no</dd>
+            <dt class="kv-key">Admin IDs</dt>
+            <dd id="botAdminsVal" class="kv-val">0</dd>
+          </dl>
+          <div style="display: flex; gap: 8px; margin-top: 18px;">
+            <button type="button" id="botStartBtn" class="btn btn-primary btn-sm">Start bot</button>
+            <button type="button" id="botStopBtn" class="btn btn-danger" style="height: 28px;">Stop bot</button>
+          </div>
+        </div>
+        <div class="health-block">
+          <h3>Configuration</h3>
+          <form id="botForm" class="modal-form" novalidate>
+            <div class="field">
+              <label for="botTokenInput">Bot token (leave empty to keep existing)</label>
+              <input id="botTokenInput" class="input" type="password" placeholder="123456789:AA..." autocomplete="off">
+            </div>
+            <div class="field">
+              <label for="botAdminsInput">Admin Telegram IDs (comma-separated)</label>
+              <input id="botAdminsInput" class="input" type="text" placeholder="123456789, 987654321" autocomplete="off">
+              <div id="botFormError" class="field-error" role="alert"></div>
+            </div>
+            <div style="display: flex; justify-content: flex-end;">
+              <button type="submit" class="btn btn-primary btn-sm">Save settings</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Add User Modal -->
+  <div id="userModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="userModalTitle" class="modal-title">Add or update user</h2>
+        <button type="button" id="closeModalBtn" class="btn btn-ghost" aria-label="Close">Close</button>
+      </div>
+      <form id="userForm" class="modal-form" novalidate>
+        <div class="field">
+          <label for="newUserId">User ID</label>
+          <input id="newUserId" class="input" type="text" placeholder="alice" autocomplete="off">
+        </div>
+        <div class="field">
+          <label for="newUserPass">Password</label>
+          <div style="display: flex; gap: 8px;">
+            <input id="newUserPass" class="input" style="flex: 1;" type="text" placeholder="strong-random-password" autocomplete="off">
+            <button type="button" id="genPassBtn" class="btn">Generate</button>
+          </div>
+          <div id="userFormError" class="field-error" role="alert"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="cancelModalBtn" class="btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save user</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const state = {
+        baseUrl: "",
+        secret: "",
+        demo: false,
+        range: "live",
+        tab: "users",
+        pollTimer: null,
+        traffic: {},
+        online: {},
+        managedUsers: [],
+        streams: [],
+        history: { points: [], peak_rx_speed: 0, peak_tx_speed: 0, total_rx: 0, total_tx: 0, today_rx: 0, today_tx: 0 },
+        health: { status: "ok", version: "-", obfs: "webrtc", strict: true, uptime_sec: 0, privacy_mode: true },
+        privacyMode: true,
+        bot: { enabled: false, has_token: false, admin_ids: [], running: false, status_note: "stopped" },
+        chartPoints: [],
+        hoverIdx: -1
+      };
+
+      const $ = id => document.getElementById(id);
+
+      function showToast(msg, isError = false) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.toggle("error", isError);
+        el.classList.add("show");
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => el.classList.remove("show"), 2800);
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatBytes(bytes) {
+        if (!bytes || bytes <= 0) return "0 B";
+        const units = ["B", "KB", "MB", "GB", "TB"];
+        const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+        return (bytes / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 1) + " " + units[i];
+      }
+
+      function formatRate(bps) {
+        return formatBytes(bps) + "/s";
+      }
+
+      function formatDuration(sec) {
+        sec = Math.max(0, Math.floor(sec || 0));
+        if (sec < 60) return sec + "s";
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        if (m < 60) return m + "m " + s + "s";
+        const h = Math.floor(m / 60);
+        if (h < 48) return h + "h " + (m % 60) + "m";
+        const d = Math.floor(h / 24);
+        return d + "d " + (h % 24) + "h";
+      }
+
+      function buildDemoData() {
+        const now = Math.floor(Date.now() / 1000);
+        const points = [];
+        const count = state.range === "24h" ? 96 : 60;
+        const step = state.range === "24h" ? 900 : 60;
+        for (let i = count - 1; i >= 0; i--) {
+          const wave = Math.sin(i * 0.28) * 0.35 + Math.cos(i * 0.11) * 0.2 + 0.55;
+          const rx = Math.max(120000, Math.round(wave * 11_400_000 + (i % 7) * 410_000));
+          const tx = Math.max(60000, Math.round(rx * (0.28 + (i % 5) * 0.04)));
+          points.push({ t: now - i * step, rx_speed: rx, tx_speed: tx, rx_bytes: rx * step, tx_bytes: tx * step });
+        }
+        state.history = {
+          range: state.range,
+          points,
+          peak_rx_speed: 14_820_000,
+          peak_tx_speed: 5_110_000,
+          total_rx: 182_400_000_000,
+          total_tx: 48_900_000_000,
+          today_rx: 19_200_000_000,
+          today_tx: 5_400_000_000
+        };
+        state.traffic = {
+          "alice": { rx: 64_120_000_000, tx: 18_240_000_000 },
+          "mobile-main": { rx: 82_900_000_000, tx: 21_450_000_000 },
+          "workstation": { rx: 28_380_000_000, tx: 7_810_000_000 },
+          "friend-lte": { rx: 7_000_000_000, tx: 1_400_000_000 }
+        };
+        state.online = { "alice": 2, "mobile-main": 1, "workstation": 3 };
+        state.managedUsers = [
+          { id: "alice", created_at: "2026-12-20T10:12:00Z" },
+          { id: "mobile-main", created_at: "2026-12-19T19:00:00Z" },
+          { id: "workstation", created_at: "2026-12-19T19:04:00Z" },
+          { id: "friend-lte", created_at: "2026-12-22T14:25:00Z" }
+        ];
+        state.streams = [
+          { auth: "mobile-main", state: "ACTIVE", req_addr: "youtube.com:443", rx: 42_100_000, tx: 1_420_000, duration: 742 },
+          { auth: "workstation", state: "ACTIVE", req_addr: "github.com:443", rx: 9_800_000, tx: 3_110_000, duration: 294 },
+          { auth: "alice", state: "ACTIVE", req_addr: "discord.com:443", rx: 6_200_000, tx: 1_850_000, duration: 1580 },
+          { auth: "workstation", state: "ACTIVE", req_addr: "1.1.1.1:443", rx: 480_000, tx: 290_000, duration: 84 }
+        ];
+        state.health = {
+          status: "ok",
+          version: "v2.1.0-dev",
+          obfs: "webrtc",
+          strict: true,
+          uptime_sec: 412890
+        };
+        if (!state._demoBotInit) {
+          state._demoBotInit = true;
+          state.bot = {
+            enabled: true,
+            has_token: true,
+            admin_ids: [123456789],
+            running: true,
+            status_note: "running"
+          };
+        }
+      }
+
+      async function apiFetch(path, options = {}) {
+        const headers = { ...(options.headers || {}) };
+        if (state.secret) {
+          headers["Authorization"] = state.secret;
+        }
+        const res = await fetch(state.baseUrl + path, {
+          ...options,
+          headers
+        });
+        if (!res.ok) {
+          let errMsg = res.status + " " + res.statusText;
+          try {
+            const payload = await res.json();
+            if (payload && payload.error) errMsg = payload.error;
+          } catch {}
+          const err = new Error(errMsg);
+          err.status = res.status;
+          throw err;
+        }
+        if (res.status === 204) return null;
+        const ct = res.headers.get("Content-Type") || "";
+        return ct.includes("application/json") ? res.json() : res.text();
+      }
+
+      async function refreshAll() {
+        try {
+          if (state.demo) {
+            buildDemoData();
+          } else {
+            const [traffic, online, history, streamsResp, health, usersResp, botResp] = await Promise.all([
+              apiFetch("/api/traffic").catch(() => ({})),
+              apiFetch("/api/online").catch(() => ({})),
+              apiFetch("/api/traffic/history?range=" + encodeURIComponent(state.range)).catch(() => state.history),
+              apiFetch("/api/dump/streams").catch(() => ({ streams: [] })),
+              apiFetch("/api/health"),
+              apiFetch("/api/users").catch(() => ({ users: [] })),
+              apiFetch("/api/bot").catch(() => state.bot)
+            ]);
+            state.traffic = traffic || {};
+            state.online = online || {};
+            state.history = history || state.history;
+            state.streams = (streamsResp && Array.isArray(streamsResp.streams)) ? streamsResp.streams : [];
+            state.health = health || state.health;
+            if (typeof state.health.privacy_mode === "boolean") {
+              state.privacyMode = state.health.privacy_mode;
+            }
+            state.managedUsers = (usersResp && Array.isArray(usersResp.users)) ? usersResp.users : [];
+            state.bot = botResp || state.bot;
+          }
+
+          render();
+          $("nodeDot").classList.toggle("online", state.demo || state.health.core_connected !== false);
+          $("lastSync").textContent = "Updated " + new Date().toLocaleTimeString([], { hour12: false });
+        } catch (err) {
+          $("nodeDot").classList.remove("online");
+          if (err.status === 401) {
+            disconnect("Invalid panel token.");
+            return;
+          }
+          showToast("Sync error: " + err.message, true);
+        }
+      }
+
+      function render() {
+        const userSet = new Set([
+          ...Object.keys(state.traffic),
+          ...Object.keys(state.online),
+          ...state.managedUsers.map(u => u.id)
+        ]);
+        const onlineUsers = Object.values(state.online).filter(c => c > 0).length;
+        const latest = state.history.points.length ? state.history.points[state.history.points.length - 1] : null;
+
+        $("kpiOnline").textContent = String(onlineUsers);
+        $("kpiRegistered").textContent = userSet.size + " total";
+        $("kpiRxRate").textContent = formatRate(latest ? latest.rx_speed : 0);
+        $("kpiRxPeak").textContent = "peak " + formatRate(state.history.peak_rx_speed || 0);
+        $("kpiTxRate").textContent = formatRate(latest ? latest.tx_speed : 0);
+        $("kpiTxPeak").textContent = "peak " + formatRate(state.history.peak_tx_speed || 0);
+        $("kpiTotal").textContent = formatBytes((state.history.total_rx || 0) + (state.history.total_tx || 0));
+        $("kpiToday").textContent = "today " + formatBytes((state.history.today_rx || 0) + (state.history.today_tx || 0));
+
+        $("usersCount").textContent = String(userSet.size);
+        $("streamsCount").textContent = String(state.streams.length);
+        $("modeBadge").textContent = (state.health.obfs || "webrtc") + (state.health.strict ? " / strict" : "");
+        $("privacyBadge").textContent = state.privacyMode ? "privacy on" : "targets visible";
+        $("privacyBadge").classList.toggle("accent", state.privacyMode);
+        $("privacyToggleBtn").textContent = state.privacyMode ? "Hide targets: ON" : "Hide targets: OFF";
+        $("demoBadge").classList.toggle("hidden", !state.demo);
+
+        renderUsers(Array.from(userSet));
+        renderStreams();
+        renderHealth();
+        renderBot();
+        drawChart();
+      }
+
+      function renderUsers(allIds) {
+        const query = $("userSearch").value.trim().toLowerCase();
+        const managedSet = new Set(state.managedUsers.map(u => u.id));
+
+        const filtered = allIds
+          .filter(id => !query || id.toLowerCase().includes(query))
+          .sort((a, b) => {
+            const ta = ((state.traffic[a]?.rx || 0) + (state.traffic[a]?.tx || 0));
+            const tb = ((state.traffic[b]?.rx || 0) + (state.traffic[b]?.tx || 0));
+            return tb - ta;
+          });
+
+        const tbody = $("usersBody");
+        if (!filtered.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-row">No matching users</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = filtered.map(id => {
+          const rx = state.traffic[id]?.rx || 0;
+          const tx = state.traffic[id]?.tx || 0;
+          const count = state.online[id] || 0;
+          const isOnline = count > 0;
+          const canDelete = managedSet.has(id) || state.demo;
+          return (
+            "<tr>" +
+              '<td><span class="user-cell"><span class="status-dot ' + (isOnline ? "online" : "offline") + '"></span>' + escapeHtml(id) + "</span></td>" +
+              '<td>' + (isOnline ? '<span class="badge accent">online (' + count + ')</span>' : '<span class="badge">offline</span>') + "</td>" +
+              '<td class="num" style="color: var(--accent);">' + formatBytes(rx) + "</td>" +
+              '<td class="num" style="color: var(--tx);">' + formatBytes(tx) + "</td>" +
+              '<td class="num">' + formatBytes(rx + tx) + "</td>" +
+              '<td class="actions"><span class="row-actions">' +
+                (canDelete ? '<button type="button" class="btn btn-ghost js-link" data-id="' + escapeHtml(id) + '">Link</button>' : "") +
+                '<button type="button" class="btn btn-ghost js-kick" data-id="' + escapeHtml(id) + '">Kick</button>' +
+                (canDelete ? '<button type="button" class="btn btn-danger js-delete" data-id="' + escapeHtml(id) + '">Revoke</button>' : "") +
+              "</span></td>" +
+            "</tr>"
+          );
+        }).join("");
+      }
+
+      function renderStreams() {
+        const tbody = $("streamsBody");
+        if (!state.streams.length) {
+          tbody.innerHTML = '<tr><td colspan="6" class="empty-row">No active streams right now</td></tr>';
+          return;
+        }
+        tbody.innerHTML = state.streams.map(s => {
+          let dur = s.duration;
+          if (dur == null && s.initial_at) {
+            const started = Date.parse(s.initial_at);
+            if (!Number.isNaN(started)) dur = Math.max(0, Math.floor((Date.now() - started) / 1000));
+          }
+          const target = state.privacyMode ? "[redacted]" : (s.req_addr || "-");
+          return (
+            "<tr>" +
+              "<td>" + escapeHtml(s.auth || s.auth_id || "anonymous") + "</td>" +
+              '<td><span class="badge">' + escapeHtml(s.state || "ACTIVE") + "</span></td>" +
+              '<td class="mono" style="color: ' + (state.privacyMode ? "var(--text-muted)" : "var(--text-secondary)") + ';">' + escapeHtml(target) + "</td>" +
+              '<td class="num" style="color: var(--accent);">' + formatBytes(s.rx ?? s.rx_bytes ?? 0) + "</td>" +
+              '<td class="num" style="color: var(--tx);">' + formatBytes(s.tx ?? s.tx_bytes ?? 0) + "</td>" +
+              '<td class="num">' + formatDuration(dur || 0) + "</td>" +
+            "</tr>"
+          );
+        }).join("");
+      }
+
+      function renderHealth() {
+        $("healthStatus").textContent = state.health.status || "ok";
+        $("healthVersion").textContent = state.health.version || "-";
+        $("healthObfs").textContent = state.health.obfs || "webrtc";
+        $("healthStrict").textContent = state.health.strict ? "enabled" : "disabled";
+        $("healthUptime").textContent = formatDuration(state.health.uptime_sec || 0);
+        $("healthEndpoint").textContent = state.demo ? "demo://local" : (state.baseUrl || "-");
+        const base = state.demo ? "http://127.0.0.1:8080" : state.baseUrl;
+        $("curlSnippet").textContent = 'curl -H "Authorization: $PANEL_TOKEN" \\\n  ' + base + "/api/health";
+      }
+
+      function renderBot() {
+        const b = state.bot || {};
+        $("botStateVal").textContent = b.running ? "running" : (b.status_note || "stopped");
+        $("botStateVal").style.color = b.running ? "var(--accent)" : "var(--text-secondary)";
+        $("botTokenVal").textContent = b.has_token ? "yes (masked)" : "no";
+        const ids = Array.isArray(b.admin_ids) ? b.admin_ids : [];
+        $("botAdminsVal").textContent = ids.length ? ids.join(", ") : "none";
+        if (document.activeElement !== $("botAdminsInput")) {
+          $("botAdminsInput").value = ids.join(", ");
+        }
+        $("botStartBtn").disabled = Boolean(b.running);
+        $("botStopBtn").disabled = !Boolean(b.running);
+      }
+
+      function drawChart() {
+        const canvas = $("trafficCanvas");
+        const wrap = canvas.parentElement;
+        const rect = wrap.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) return;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+        const ctx = canvas.getContext("2d");
+        ctx.scale(dpr, dpr);
+
+        const w = rect.width;
+        const h = rect.height;
+        const pad = { top: 20, right: 16, bottom: 26, left: 66 };
+        const plotW = w - pad.left - pad.right;
+        const plotH = h - pad.top - pad.bottom;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const pts = state.history.points || [];
+        state.chartPoints = pts;
+        if (pts.length < 2) {
+          ctx.fillStyle = "#6c727c";
+          ctx.font = "12px ui-monospace, monospace";
+          ctx.textAlign = "center";
+          ctx.fillText("Waiting for telemetry samples...", w / 2, h / 2);
+          return;
+        }
+
+        let maxVal = 1024;
+        for (const p of pts) {
+          if (p.rx_speed > maxVal) maxVal = p.rx_speed;
+          if (p.tx_speed > maxVal) maxVal = p.tx_speed;
+        }
+        maxVal *= 1.15;
+
+        const xAt = i => pad.left + (i / (pts.length - 1)) * plotW;
+        const yAt = v => pad.top + plotH - (v / maxVal) * plotH;
+
+        // Horizontal grid lines
+        ctx.strokeStyle = "#1d2026";
+        ctx.lineWidth = 1;
+        ctx.font = "11px ui-monospace, monospace";
+        ctx.fillStyle = "#6c727c";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        const ticks = 4;
+        for (let i = 0; i <= ticks; i++) {
+          const val = (maxVal / ticks) * i;
+          const y = Math.round(yAt(val)) + 0.5;
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(w - pad.right, y);
+          ctx.stroke();
+          ctx.fillText(formatBytes(val), pad.left - 8, y);
+        }
+
+        // X axis time labels
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        const labelStep = Math.max(1, Math.floor((pts.length - 1) / 5));
+        for (let i = 0; i < pts.length; i += labelStep) {
+          const d = new Date(pts[i].t * 1000);
+          const lbl = d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+          ctx.fillText(lbl, xAt(i), pad.top + plotH + 8);
+        }
+
+        // TX line
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const x = xAt(i), y = yAt(p.tx_speed);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = "#94a3b8";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+
+        // RX fill + line
+        const grad = ctx.createLinearGradient(0, pad.top, 0, pad.top + plotH);
+        grad.addColorStop(0, "rgba(16, 185, 129, 0.22)");
+        grad.addColorStop(1, "rgba(16, 185, 129, 0.0)");
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const x = xAt(i), y = yAt(p.rx_speed);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.lineTo(xAt(pts.length - 1), pad.top + plotH);
+        ctx.lineTo(xAt(0), pad.top + plotH);
+        ctx.closePath();
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.beginPath();
+        pts.forEach((p, i) => {
+          const x = xAt(i), y = yAt(p.rx_speed);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.strokeStyle = "#10b981";
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+
+        // Crosshair hover
+        if (state.hoverIdx >= 0 && state.hoverIdx < pts.length) {
+          const hx = xAt(state.hoverIdx);
+          const hp = pts[state.hoverIdx];
+          ctx.beginPath();
+          ctx.moveTo(hx, pad.top);
+          ctx.lineTo(hx, pad.top + plotH);
+          ctx.strokeStyle = "#3a3f4a";
+          ctx.setLineDash([3, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.beginPath();
+          ctx.arc(hx, yAt(hp.rx_speed), 3.5, 0, Math.PI * 2);
+          ctx.fillStyle = "#10b981";
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(hx, yAt(hp.tx_speed), 3, 0, Math.PI * 2);
+          ctx.fillStyle = "#94a3b8";
+          ctx.fill();
+        }
+      }
+
+      function enterShell() {
+        $("authScreen").classList.add("hidden");
+        $("appShell").classList.remove("hidden");
+        refreshAll();
+        clearInterval(state.pollTimer);
+        state.pollTimer = setInterval(refreshAll, 5000);
+      }
+
+      function disconnect(errMsg = "") {
+        clearInterval(state.pollTimer);
+        state.pollTimer = null;
+        state.demo = false;
+        state.secret = "";
+        sessionStorage.removeItem("aetheria_api_url");
+        sessionStorage.removeItem("aetheria_api_secret");
+        $("appShell").classList.add("hidden");
+        $("authScreen").classList.remove("hidden");
+        $("authError").textContent = errMsg;
+      }
+
+      function openUserModal() {
+        $("newUserId").value = "";
+        $("newUserPass").value = "";
+        $("userFormError").textContent = "";
+        $("userModal").classList.remove("hidden");
+        $("newUserId").focus();
+      }
+
+      function closeUserModal() {
+        $("userModal").classList.add("hidden");
+      }
+
+      function generatePassword(len = 24) {
+        const alphabet = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        const buf = new Uint32Array(len);
+        crypto.getRandomValues(buf);
+        let out = "";
+        for (let i = 0; i < len; i++) out += alphabet[buf[i] % alphabet.length];
+        return out;
+      }
+
+      // Event bindings
+      $("authForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const url = ($("apiUrlInput").value.trim() || window.location.origin).replace(/\/+$/, "");
+        const secret = $("apiSecretInput").value;
+        $("authError").textContent = "";
+        state.baseUrl = url;
+        state.secret = secret;
+        state.demo = false;
+        try {
+          await apiFetch("/api/health");
+          sessionStorage.setItem("aetheria_api_url", url);
+          sessionStorage.setItem("aetheria_api_secret", secret);
+          enterShell();
+        } catch (err) {
+          $("authError").textContent = "Connection failed: " + err.message;
+        }
+      });
+
+      $("demoBtn").addEventListener("click", () => {
+        state.demo = true;
+        state.baseUrl = "";
+        state.secret = "";
+        enterShell();
+      });
+
+      $("disconnectBtn").addEventListener("click", () => disconnect(""));
+      $("refreshBtn").addEventListener("click", refreshAll);
+
+      document.querySelectorAll(".segmented button").forEach(btn => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".segmented button").forEach(b => b.classList.remove("active"));
+          btn.classList.add("active");
+          state.range = btn.getAttribute("data-range");
+          refreshAll();
+        });
+      });
+
+      document.querySelectorAll(".tab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const target = btn.getAttribute("data-tab");
+          state.tab = target;
+          document.querySelectorAll(".tab-btn").forEach(b => {
+            const active = b.getAttribute("data-tab") === target;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", String(active));
+          });
+          $("tabUsers").classList.toggle("hidden", target !== "users");
+          $("tabStreams").classList.toggle("hidden", target !== "streams");
+          $("tabHealth").classList.toggle("hidden", target !== "health");
+          $("tabBot").classList.toggle("hidden", target !== "bot");
+          $("usersToolbar").classList.toggle("hidden", target !== "users");
+        });
+      });
+
+      $("userSearch").addEventListener("input", () => {
+        const userSet = new Set([
+          ...Object.keys(state.traffic),
+          ...Object.keys(state.online),
+          ...state.managedUsers.map(u => u.id)
+        ]);
+        renderUsers(Array.from(userSet));
+      });
+
+      $("usersBody").addEventListener("click", async e => {
+        const linkBtn = e.target.closest(".js-link");
+        if (linkBtn) {
+          const id = linkBtn.getAttribute("data-id");
+          if (state.demo) {
+            const sample = "aetheria://" + encodeURIComponent(id) + ":demo-password@example.net:3478/?obfs=webrtc#" + encodeURIComponent(id);
+            navigator.clipboard?.writeText(sample).catch(() => {});
+            showToast("Copied demo link for " + id);
+            return;
+          }
+          try {
+            const resp = await apiFetch("/api/users/" + encodeURIComponent(id) + "/link");
+            await navigator.clipboard.writeText(resp.uri);
+            showToast("Copied link for " + id);
+          } catch (err) {
+            showToast("Link error: " + err.message, true);
+          }
+          return;
+        }
+
+        const kickBtn = e.target.closest(".js-kick");
+        if (kickBtn) {
+          const id = kickBtn.getAttribute("data-id");
+          if (!confirm('Disconnect active sessions for "' + id + '"?')) return;
+          if (state.demo) {
+            delete state.online[id];
+            state.streams = state.streams.filter(s => s.auth !== id);
+            render();
+            showToast("Kicked " + id + " (demo)");
+            return;
+          }
+          try {
+            await apiFetch("/api/kick", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify([id])
+            });
+            showToast("Kicked " + id);
+            refreshAll();
+          } catch (err) {
+            showToast("Kick failed: " + err.message, true);
+          }
+          return;
+        }
+
+        const delBtn = e.target.closest(".js-delete");
+        if (delBtn) {
+          const id = delBtn.getAttribute("data-id");
+          if (!confirm('Revoke user "' + id + '" and disconnect active sessions?')) return;
+          if (state.demo) {
+            state.managedUsers = state.managedUsers.filter(u => u.id !== id);
+            delete state.online[id];
+            delete state.traffic[id];
+            state.streams = state.streams.filter(s => s.auth !== id);
+            render();
+            showToast("Revoked " + id + " (demo)");
+            return;
+          }
+          try {
+            await apiFetch("/api/users/" + encodeURIComponent(id), { method: "DELETE" });
+            showToast("Revoked " + id);
+            refreshAll();
+          } catch (err) {
+            showToast("Revoke failed: " + err.message, true);
+          }
+        }
+      });
+
+      $("addUserBtn").addEventListener("click", openUserModal);
+      $("closeModalBtn").addEventListener("click", closeUserModal);
+      $("cancelModalBtn").addEventListener("click", closeUserModal);
+      $("genPassBtn").addEventListener("click", () => {
+        $("newUserPass").value = generatePassword(24);
+      });
+      $("userModal").addEventListener("click", e => {
+        if (e.target === $("userModal")) closeUserModal();
+      });
+
+      $("userForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const id = $("newUserId").value.trim();
+        const password = $("newUserPass").value;
+        if (!id || !password) {
+          $("userFormError").textContent = "User ID and password are required.";
+          return;
+        }
+        if (id.includes("/")) {
+          $("userFormError").textContent = "User ID must not contain '/'.";
+          return;
+        }
+        if (state.demo) {
+          if (!state.managedUsers.some(u => u.id === id)) {
+            state.managedUsers.push({ id, created_at: new Date().toISOString() });
+          }
+          if (!state.traffic[id]) state.traffic[id] = { rx: 0, tx: 0 };
+          closeUserModal();
+          render();
+          showToast("Saved " + id + " (demo)");
+          return;
+        }
+        try {
+          await apiFetch("/api/users", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id, password })
+          });
+          closeUserModal();
+          showToast("Saved " + id);
+          refreshAll();
+        } catch (err) {
+          $("userFormError").textContent = err.message;
+        }
+      });
+
+      $("botForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        $("botFormError").textContent = "";
+        const rawAdmins = $("botAdminsInput").value.trim();
+        const adminIDs = [];
+        if (rawAdmins) {
+          for (const part of rawAdmins.split(",")) {
+            const trimmed = part.trim();
+            if (!trimmed) continue;
+            if (!/^-?\d+$/.test(trimmed)) {
+              $("botFormError").textContent = "Invalid Telegram ID: " + trimmed;
+              return;
+            }
+            adminIDs.push(Number(trimmed));
+          }
+        }
+        const tokenInput = $("botTokenInput").value.trim();
+        if (state.demo) {
+          if (tokenInput) state.bot.has_token = true;
+          state.bot.admin_ids = adminIDs;
+          $("botTokenInput").value = "";
+          renderBot();
+          showToast("Bot settings saved (demo)");
+          return;
+        }
+        const payload = { admin_ids: adminIDs };
+        if (tokenInput) payload.token = tokenInput;
+        try {
+          state.bot = await apiFetch("/api/bot", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload)
+          });
+          $("botTokenInput").value = "";
+          renderBot();
+          showToast("Bot settings saved");
+        } catch (err) {
+          $("botFormError").textContent = err.message;
+        }
+      });
+
+      $("botStartBtn").addEventListener("click", async () => {
+        if (state.demo) {
+          if (!state.bot.has_token) {
+            showToast("Configure bot token before starting", true);
+            return;
+          }
+          state.bot.enabled = true;
+          state.bot.running = true;
+          state.bot.status_note = "running";
+          renderBot();
+          showToast("Bot started (demo)");
+          return;
+        }
+        try {
+          state.bot = await apiFetch("/api/bot/start", { method: "POST" });
+          renderBot();
+          showToast("Bot started");
+        } catch (err) {
+          showToast("Start failed: " + err.message, true);
+        }
+      });
+
+      $("botStopBtn").addEventListener("click", async () => {
+        if (state.demo) {
+          state.bot.enabled = false;
+          state.bot.running = false;
+          state.bot.status_note = "stopped";
+          renderBot();
+          showToast("Bot stopped (demo)");
+          return;
+        }
+        try {
+          state.bot = await apiFetch("/api/bot/stop", { method: "POST" });
+          renderBot();
+          showToast("Bot stopped");
+        } catch (err) {
+          showToast("Stop failed: " + err.message, true);
+        }
+      });
+
+      $("privacyToggleBtn").addEventListener("click", async () => {
+        const next = !state.privacyMode;
+        if (state.demo) {
+          state.privacyMode = next;
+          render();
+          showToast(next ? "Privacy mode enabled (demo)" : "Targets visible (demo)");
+          return;
+        }
+        try {
+          const updated = await apiFetch("/api/settings", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ privacy_mode: next })
+          });
+          state.privacyMode = Boolean(updated.privacy_mode);
+          render();
+          refreshAll();
+          showToast(state.privacyMode ? "Privacy mode enabled" : "Targets visible");
+        } catch (err) {
+          showToast("Update failed: " + err.message, true);
+        }
+      });
+
+      // Chart hover interaction
+      const canvas = $("trafficCanvas");
+      canvas.addEventListener("mousemove", e => {
+        const pts = state.chartPoints;
+        if (pts.length < 2) return;
+        const rect = canvas.getBoundingClientRect();
+        const padLeft = 66, padRight = 16;
+        const x = e.clientX - rect.left;
+        const ratio = Math.max(0, Math.min(1, (x - padLeft) / (rect.width - padLeft - padRight)));
+        const idx = Math.round(ratio * (pts.length - 1));
+        state.hoverIdx = idx;
+        const p = pts[idx];
+        const tt = $("chartTooltip");
+        const timeStr = new Date(p.t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
+        tt.innerHTML =
+          '<div style="color: var(--text-secondary); margin-bottom: 2px;">' + escapeHtml(timeStr) + "</div>" +
+          '<div style="color: var(--accent);">RX ' + formatRate(p.rx_speed) + "</div>" +
+          '<div style="color: var(--tx);">TX ' + formatRate(p.tx_speed) + "</div>";
+        const ttLeft = x > rect.width - 170 ? x - 154 : x + 14;
+        tt.style.left = Math.max(10, ttLeft) + "px";
+        tt.classList.remove("hidden");
+        drawChart();
+      });
+
+      canvas.addEventListener("mouseleave", () => {
+        state.hoverIdx = -1;
+        $("chartTooltip").classList.add("hidden");
+        drawChart();
+      });
+
+      window.addEventListener("resize", () => {
+        if (!$("appShell").classList.contains("hidden")) drawChart();
+      });
+
+      const DEFAULT_API_URL = "http://127.0.0.1:8080";
+
+      async function probeDefaultEndpoint(url) {
+        const banner = $("probeBanner");
+        const endpointField = $("endpointField");
+        const hint = $("probeHint");
+        const toggleBtn = $("toggleEndpointBtn");
+
+        banner.classList.remove("accent");
+        banner.textContent = "Checking " + url + "...";
+
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 1800);
+        try {
+          // Any HTTP response (including 401 Unauthorized) means Aetheria-Panel backend is listening.
+          await fetch(url + "/api/health", { method: "GET", signal: ctrl.signal });
+          clearTimeout(timer);
+          banner.classList.add("accent");
+          banner.textContent = "Panel detected at " + url;
+          endpointField.classList.add("hidden");
+          toggleBtn.classList.remove("hidden");
+          hint.textContent = "";
+        } catch {
+          clearTimeout(timer);
+          banner.classList.remove("accent");
+          banner.textContent = "Local panel not found";
+          endpointField.classList.remove("hidden");
+          toggleBtn.classList.add("hidden");
+          hint.textContent = "No panel responded at " + url + ". Enter the endpoint URL.";
+        }
+      }
+
+      $("toggleEndpointBtn").addEventListener("click", () => {
+        const field = $("endpointField");
+        const showing = !field.classList.contains("hidden");
+        field.classList.toggle("hidden", showing);
+        $("toggleEndpointBtn").textContent = showing ? "Change endpoint" : "Use detected endpoint";
+        if (!showing) $("apiUrlInput").focus();
+      });
+
+      // Restore session if available
+      const savedUrl = sessionStorage.getItem("aetheria_api_url");
+      const savedSecret = sessionStorage.getItem("aetheria_api_secret");
+      const initialUrl = (savedUrl || (window.location.protocol.startsWith("http") ? window.location.origin : DEFAULT_API_URL)).replace(/\/+$/, "");
+      $("apiUrlInput").value = initialUrl;
+      if (savedSecret) {
+        state.baseUrl = initialUrl;
+        state.secret = savedSecret;
+        enterShell();
+      } else {
+        probeDefaultEndpoint(initialUrl);
+      }
+    })();
+  </script>
+</body>
+</html>

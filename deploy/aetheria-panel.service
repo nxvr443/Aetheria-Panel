@@ -1,0 +1,20 @@
+[Unit]
+Description=Aetheria-Panel Management Service
+After=network-online.target aetheria.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/aetheria-panel
+EnvironmentFile=/opt/aetheria-panel/panel.env
+ExecStart=/opt/aetheria-panel/aetheria-panel
+Restart=on-failure
+RestartSec=3
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/opt/aetheria-panel/data
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,18 @@
+# Runtime state & secrets
+data/
+panel.env
+*.env
+*.tmp
+
+# Build artifacts
+build/
+dist/
+*.exe
+aetheria-panel
+aetheria-panel-*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
