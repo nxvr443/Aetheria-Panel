@@ -912,6 +912,7 @@
           <tr>
             <th>User ID</th>
             <th>Status</th>
+            <th>Expires</th>
             <th class="num">RX</th>
             <th class="num">TX</th>
             <th class="num">Total</th>
@@ -1026,11 +1027,47 @@
             <input id="newUserPass" class="input" style="flex: 1;" type="text" placeholder="strong-random-password" autocomplete="off">
             <button type="button" id="genPassBtn" class="btn">Generate</button>
           </div>
+        </div>
+        <div class="field">
+          <label for="newUserDays">Expiry (days, 0 or empty = unlimited)</label>
+          <input id="newUserDays" class="input" type="number" min="0" max="3650" placeholder="0" autocomplete="off">
           <div id="userFormError" class="field-error" role="alert"></div>
         </div>
         <div class="modal-foot">
           <button type="button" id="cancelModalBtn" class="btn">Cancel</button>
           <button type="submit" class="btn btn-primary">Save user</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Extend User Modal -->
+  <div id="extendModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="extendModalTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="extendModalTitle" class="modal-title">Manage expiry</h2>
+        <button type="button" id="closeExtendModalBtn" class="btn btn-ghost" aria-label="Close">Close</button>
+      </div>
+      <form id="extendForm" class="modal-form" novalidate>
+        <div class="field">
+          <label>User</label>
+          <div id="extendUserLabel" class="mono" style="color: var(--text-primary); font-size: 13px;"></div>
+        </div>
+        <div class="field">
+          <label for="extendDaysInput">Add days</label>
+          <input id="extendDaysInput" class="input" type="number" min="1" max="3650" value="30" autocomplete="off">
+          <div style="display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-sm js-extend-preset" data-days="7">+7d</button>
+            <button type="button" class="btn btn-sm js-extend-preset" data-days="30">+30d</button>
+            <button type="button" class="btn btn-sm js-extend-preset" data-days="90">+90d</button>
+            <button type="button" class="btn btn-sm js-extend-preset" data-days="365">+365d</button>
+            <button type="button" id="extendUnlimitedBtn" class="btn btn-sm">Set ∞</button>
+          </div>
+          <div id="extendFormError" class="field-error" role="alert"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" id="cancelExtendModalBtn" class="btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Apply</button>
         </div>
       </form>
     </div>
@@ -1259,9 +1296,18 @@
         drawChart();
       }
 
+      function formatExpiry(ts) {
+        if (!ts || ts <= 0) return "∞";
+        const d = new Date(ts * 1000);
+        const now = Date.now() / 1000;
+        const label = d.toISOString().slice(0, 10);
+        return ts <= now ? label + " (exp)" : label;
+      }
+
       function renderUsers(allIds) {
         const query = $("userSearch").value.trim().toLowerCase();
-        const managedSet = new Set(state.managedUsers.map(u => u.id));
+        const managedMap = new Map(state.managedUsers.map(u => [u.id, u]));
+        const nowSec = Date.now() / 1000;
 
         const filtered = allIds
           .filter(id => !query || id.toLowerCase().includes(query))
@@ -1273,7 +1319,7 @@
 
         const tbody = $("usersBody");
         if (!filtered.length) {
-          tbody.innerHTML = '<tr><td colspan="6" class="empty-row">No matching users</td></tr>';
+          tbody.innerHTML = '<tr><td colspan="7" class="empty-row">No matching users</td></tr>';
           return;
         }
 
@@ -1282,18 +1328,37 @@
           const tx = state.traffic[id]?.tx || 0;
           const count = state.online[id] || 0;
           const isOnline = count > 0;
-          const canDelete = managedSet.has(id) || state.demo;
+          const rec = managedMap.get(id);
+          const isManaged = Boolean(rec) || state.demo;
+          const enabled = rec ? rec.enabled !== false : true;
+          const expiresAt = rec ? (rec.expires_at || 0) : 0;
+          const isExpired = expiresAt > 0 && expiresAt <= nowSec;
+
+          let statusHtml;
+          if (!enabled) {
+            statusHtml = '<span class="badge">disabled</span>';
+          } else if (isExpired) {
+            statusHtml = '<span class="badge" style="color: #f87171;">expired</span>';
+          } else if (isOnline) {
+            statusHtml = '<span class="badge accent">online (' + count + ')</span>';
+          } else {
+            statusHtml = '<span class="badge">offline</span>';
+          }
+
           return (
             "<tr>" +
-              '<td><span class="user-cell"><span class="status-dot ' + (isOnline ? "online" : "offline") + '"></span>' + escapeHtml(id) + "</span></td>" +
-              '<td>' + (isOnline ? '<span class="badge accent">online (' + count + ')</span>' : '<span class="badge">offline</span>') + "</td>" +
+              '<td><span class="user-cell"><span class="status-dot ' + ((isOnline && enabled && !isExpired) ? "online" : "offline") + '"></span>' + escapeHtml(id) + "</span></td>" +
+              "<td>" + statusHtml + "</td>" +
+              '<td class="mono" style="color: ' + (isExpired ? "#f87171" : "var(--text-secondary)") + ';">' + escapeHtml(isManaged ? formatExpiry(expiresAt) : "-") + "</td>" +
               '<td class="num" style="color: var(--accent);">' + formatBytes(rx) + "</td>" +
               '<td class="num" style="color: var(--tx);">' + formatBytes(tx) + "</td>" +
               '<td class="num">' + formatBytes(rx + tx) + "</td>" +
               '<td class="actions"><span class="row-actions">' +
-                (canDelete ? '<button type="button" class="btn btn-ghost js-link" data-id="' + escapeHtml(id) + '">Link</button>' : "") +
+                (isManaged ? '<button type="button" class="btn btn-ghost js-toggle" data-id="' + escapeHtml(id) + '" data-enabled="' + String(enabled) + '">' + (enabled ? "Disable" : "Enable") + "</button>" : "") +
+                (isManaged ? '<button type="button" class="btn btn-ghost js-extend" data-id="' + escapeHtml(id) + '">Extend</button>' : "") +
+                (isManaged ? '<button type="button" class="btn btn-ghost js-link" data-id="' + escapeHtml(id) + '">Link</button>' : "") +
                 '<button type="button" class="btn btn-ghost js-kick" data-id="' + escapeHtml(id) + '">Kick</button>' +
-                (canDelete ? '<button type="button" class="btn btn-danger js-delete" data-id="' + escapeHtml(id) + '">Revoke</button>' : "") +
+                (isManaged ? '<button type="button" class="btn btn-danger js-delete" data-id="' + escapeHtml(id) + '">Revoke</button>' : "") +
               "</span></td>" +
             "</tr>"
           );
@@ -1497,9 +1562,27 @@
         $("authError").textContent = errMsg;
       }
 
+      let extendTargetId = "";
+
+      function openExtendModal(id) {
+        extendTargetId = id;
+        $("extendUserLabel").textContent = id;
+        $("extendDaysInput").value = "30";
+        $("extendFormError").textContent = "";
+        $("extendModal").classList.remove("hidden");
+        $("extendDaysInput").focus();
+        $("extendDaysInput").select();
+      }
+
+      function closeExtendModal() {
+        $("extendModal").classList.add("hidden");
+        extendTargetId = "";
+      }
+
       function openUserModal() {
         $("newUserId").value = "";
         $("newUserPass").value = "";
+        $("newUserDays").value = "";
         $("userFormError").textContent = "";
         $("userModal").classList.remove("hidden");
         $("newUserId").focus();
@@ -1583,6 +1666,38 @@
       });
 
       $("usersBody").addEventListener("click", async e => {
+        const toggleBtn = e.target.closest(".js-toggle");
+        if (toggleBtn) {
+          const id = toggleBtn.getAttribute("data-id");
+          const nextEnabled = toggleBtn.getAttribute("data-enabled") !== "true";
+          if (state.demo) {
+            const rec = state.managedUsers.find(u => u.id === id);
+            if (rec) rec.enabled = nextEnabled;
+            if (!nextEnabled) delete state.online[id];
+            render();
+            showToast((nextEnabled ? "Enabled " : "Disabled ") + id + " (demo)");
+            return;
+          }
+          try {
+            await apiFetch("/api/users/" + encodeURIComponent(id), {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ enabled: nextEnabled })
+            });
+            showToast((nextEnabled ? "Enabled " : "Disabled ") + id);
+            refreshAll();
+          } catch (err) {
+            showToast("Update failed: " + err.message, true);
+          }
+          return;
+        }
+
+        const extendBtn = e.target.closest(".js-extend");
+        if (extendBtn) {
+          openExtendModal(extendBtn.getAttribute("data-id"));
+          return;
+        }
+
         const linkBtn = e.target.closest(".js-link");
         if (linkBtn) {
           const id = linkBtn.getAttribute("data-id");
@@ -1650,6 +1765,74 @@
         }
       });
 
+      $("closeExtendModalBtn").addEventListener("click", closeExtendModal);
+      $("cancelExtendModalBtn").addEventListener("click", closeExtendModal);
+      $("extendModal").addEventListener("click", e => {
+        if (e.target === $("extendModal")) closeExtendModal();
+      });
+      document.querySelectorAll(".js-extend-preset").forEach(btn => {
+        btn.addEventListener("click", () => {
+          $("extendDaysInput").value = btn.getAttribute("data-days");
+        });
+      });
+      $("extendUnlimitedBtn").addEventListener("click", async () => {
+        const id = extendTargetId;
+        if (!id) return;
+        if (state.demo) {
+          const rec = state.managedUsers.find(u => u.id === id);
+          if (rec) rec.expires_at = 0;
+          closeExtendModal();
+          render();
+          showToast("Set " + id + " to unlimited (demo)");
+          return;
+        }
+        try {
+          await apiFetch("/api/users/" + encodeURIComponent(id), {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ expires_at: 0 })
+          });
+          closeExtendModal();
+          showToast("Set " + id + " to unlimited");
+          refreshAll();
+        } catch (err) {
+          $("extendFormError").textContent = err.message;
+        }
+      });
+      $("extendForm").addEventListener("submit", async e => {
+        e.preventDefault();
+        const id = extendTargetId;
+        if (!id) return;
+        const days = Number($("extendDaysInput").value.trim());
+        if (!Number.isInteger(days) || days < 1 || days > 3650) {
+          $("extendFormError").textContent = "Days must be an integer between 1 and 3650.";
+          return;
+        }
+        if (state.demo) {
+          const rec = state.managedUsers.find(u => u.id === id);
+          if (rec) {
+            const base = Math.max(Math.floor(Date.now() / 1000), rec.expires_at || 0);
+            rec.expires_at = base + days * 86400;
+          }
+          closeExtendModal();
+          render();
+          showToast("Extended " + id + " by " + days + "d (demo)");
+          return;
+        }
+        try {
+          await apiFetch("/api/users/" + encodeURIComponent(id) + "/extend", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ days })
+          });
+          closeExtendModal();
+          showToast("Extended " + id + " by " + days + "d");
+          refreshAll();
+        } catch (err) {
+          $("extendFormError").textContent = err.message;
+        }
+      });
+
       $("addUserBtn").addEventListener("click", openUserModal);
       $("closeModalBtn").addEventListener("click", closeUserModal);
       $("cancelModalBtn").addEventListener("click", closeUserModal);
@@ -1664,6 +1847,8 @@
         e.preventDefault();
         const id = $("newUserId").value.trim();
         const password = $("newUserPass").value;
+        const rawDays = $("newUserDays").value.trim();
+        const days = rawDays ? Number(rawDays) : 0;
         if (!id || !password) {
           $("userFormError").textContent = "User ID and password are required.";
           return;
@@ -1672,9 +1857,18 @@
           $("userFormError").textContent = "User ID must not contain '/'.";
           return;
         }
+        if (!Number.isInteger(days) || days < 0 || days > 3650) {
+          $("userFormError").textContent = "Expiry days must be an integer between 0 and 3650.";
+          return;
+        }
         if (state.demo) {
-          if (!state.managedUsers.some(u => u.id === id)) {
-            state.managedUsers.push({ id, created_at: new Date().toISOString() });
+          const expires_at = days > 0 ? Math.floor(Date.now() / 1000) + days * 86400 : 0;
+          const existing = state.managedUsers.find(u => u.id === id);
+          if (existing) {
+            existing.enabled = true;
+            existing.expires_at = expires_at;
+          } else {
+            state.managedUsers.push({ id, created_at: new Date().toISOString(), enabled: true, expires_at });
           }
           if (!state.traffic[id]) state.traffic[id] = { rx: 0, tx: 0 };
           closeUserModal();
@@ -1686,7 +1880,7 @@
           await apiFetch("/api/users", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id, password })
+            body: JSON.stringify({ id, password, days })
           });
           closeUserModal();
           showToast("Saved " + id);

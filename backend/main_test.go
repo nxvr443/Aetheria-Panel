@@ -82,8 +82,8 @@ func TestPanelAPIUsersAndCoreSync(t *testing.T) {
 		t.Fatalf("expected 401, got %d", rec.Code)
 	}
 
-	// Create user -> persisted + synced to core
-	req = httptest.NewRequest(http.MethodPost, "/api/users", bytes.NewBufferString(`{"id":"alice","password":"pw1"}`))
+	// Create user -> persisted + synced to core (with optional expiry days)
+	req = httptest.NewRequest(http.MethodPost, "/api/users", bytes.NewBufferString(`{"id":"alice","password":"pw1","days":7}`))
 	req.Header.Set("Authorization", "panel-secret")
 	req.Header.Set("Content-Type", "application/json")
 	rec = httptest.NewRecorder()
@@ -93,6 +93,55 @@ func TestPanelAPIUsersAndCoreSync(t *testing.T) {
 	}
 	if coreUsers["alice"] != "pw1" {
 		t.Fatalf("expected alice synced to core, got %+v", coreUsers)
+	}
+	aliceRec, ok := store.GetUser("alice")
+	if !ok || aliceRec.ExpiresAt <= 0 {
+		t.Fatalf("expected alice expires_at > 0, got %+v", aliceRec)
+	}
+	origExp := aliceRec.ExpiresAt
+
+	// Extend user by 30 days
+	req = httptest.NewRequest(http.MethodPost, "/api/users/alice/extend", bytes.NewBufferString(`{"days":30}`))
+	req.Header.Set("Authorization", "panel-secret")
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("POST /api/users/alice/extend failed: %d %s", rec.Code, rec.Body.String())
+	}
+	aliceRec, _ = store.GetUser("alice")
+	if aliceRec.ExpiresAt <= origExp {
+		t.Fatalf("expected expires_at extended beyond %d, got %d", origExp, aliceRec.ExpiresAt)
+	}
+
+	// Disable user -> removed from core
+	req = httptest.NewRequest(http.MethodPatch, "/api/users/alice", bytes.NewBufferString(`{"enabled":false}`))
+	req.Header.Set("Authorization", "panel-secret")
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH /api/users/alice disable failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if _, exists := coreUsers["alice"]; exists {
+		t.Fatal("expected disabled alice removed from core")
+	}
+
+	// Re-enable user and clear expiry -> synced back to core
+	req = httptest.NewRequest(http.MethodPatch, "/api/users/alice", bytes.NewBufferString(`{"enabled":true,"expires_at":0}`))
+	req.Header.Set("Authorization", "panel-secret")
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("PATCH /api/users/alice enable failed: %d %s", rec.Code, rec.Body.String())
+	}
+	if coreUsers["alice"] != "pw1" {
+		t.Fatalf("expected re-enabled alice synced back to core, got %+v", coreUsers)
+	}
+	aliceRec, _ = store.GetUser("alice")
+	if aliceRec.ExpiresAt != 0 || !aliceRec.Enabled {
+		t.Fatalf("expected enabled unlimited alice, got %+v", aliceRec)
 	}
 
 	// GET /api/users must never return raw password

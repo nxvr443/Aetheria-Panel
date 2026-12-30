@@ -150,6 +150,13 @@ func (s *Server) handleDumpStreams(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, payload)
 }
 
+func (s *Server) syncUserState(ctx context.Context, rec UserRecord) error {
+	if IsUserActive(rec, time.Now().Unix()) {
+		return s.core.UpsertUser(ctx, rec.ID, rec.Password)
+	}
+	return s.core.DeleteUser(ctx, rec.ID)
+}
+
 func (s *Server) handleUsers(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {
 	case http.MethodGet:
@@ -158,9 +165,14 @@ func (s *Server) handleUsers(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			ID       string `json:"id"`
 			Password string `json:"password"`
+			Days     int    `json:"days"`
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 			writeJSONError(w, http.StatusBadRequest, "invalid json payload")
+			return
+		}
+		if req.Days < 0 || req.Days > 3650 {
+			writeJSONError(w, http.StatusBadRequest, "days must be between 0 and 3650")
 			return
 		}
 		rec, err := s.store.UpsertUser(req.ID, req.Password)
@@ -168,11 +180,22 @@ func (s *Server) handleUsers(w http.ResponseWriter, r *http.Request) {
 			writeJSONError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		syncErr := s.core.UpsertUser(r.Context(), rec.ID, rec.Password)
+		if req.Days > 0 {
+			exp := time.Now().Add(time.Duration(req.Days) * 24 * time.Hour).Unix()
+			updated, _, err := s.store.SetUserExpiresAt(rec.ID, exp)
+			if err != nil {
+				writeJSONError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			rec = updated
+		}
+		syncErr := s.syncUserState(r.Context(), rec)
 		resp := map[string]any{
-			"status": "ok",
-			"id":     rec.ID,
-			"synced": syncErr == nil,
+			"status":     "ok",
+			"id":         rec.ID,
+			"enabled":    rec.Enabled,
+			"expires_at": rec.ExpiresAt,
+			"synced":     syncErr == nil,
 		}
 		if syncErr != nil {
 			resp["sync_error"] = syncErr.Error()
@@ -203,6 +226,104 @@ func (s *Server) handleUserByID(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, map[string]string{"id": u.ID, "uri": link})
+		return
+	}
+	if strings.HasSuffix(rest, "/extend") && r.Method == http.MethodPost {
+		rawID := strings.TrimSuffix(rest, "/extend")
+		id, err := url.PathUnescape(rawID)
+		if err != nil || strings.TrimSpace(id) == "" || strings.Contains(id, "/") {
+			writeJSONError(w, http.StatusBadRequest, "invalid user id")
+			return
+		}
+		var req struct {
+			Days int `json:"days"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid json payload")
+			return
+		}
+		if req.Days <= 0 || req.Days > 3650 {
+			writeJSONError(w, http.StatusBadRequest, "days must be between 1 and 3650")
+			return
+		}
+		rec, ok, err := s.store.ExtendUser(id, req.Days)
+		if err != nil {
+			writeJSONError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		if !ok {
+			writeJSONError(w, http.StatusNotFound, "user not found")
+			return
+		}
+		syncErr := s.syncUserState(r.Context(), rec)
+		resp := map[string]any{
+			"status":     "ok",
+			"id":         rec.ID,
+			"enabled":    rec.Enabled,
+			"expires_at": rec.ExpiresAt,
+			"synced":     syncErr == nil,
+		}
+		if syncErr != nil {
+			resp["sync_error"] = syncErr.Error()
+		}
+		writeJSON(w, http.StatusOK, resp)
+		return
+	}
+	if r.Method == http.MethodPatch {
+		id, err := url.PathUnescape(rest)
+		if err != nil || strings.TrimSpace(id) == "" || strings.Contains(id, "/") {
+			writeJSONError(w, http.StatusBadRequest, "invalid user id")
+			return
+		}
+		var req struct {
+			Enabled   *bool  `json:"enabled"`
+			ExpiresAt *int64 `json:"expires_at"`
+		}
+		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&req); err != nil {
+			writeJSONError(w, http.StatusBadRequest, "invalid json payload")
+			return
+		}
+		if req.Enabled == nil && req.ExpiresAt == nil {
+			writeJSONError(w, http.StatusBadRequest, "nothing to update")
+			return
+		}
+		rec, ok := s.store.GetUser(id)
+		if !ok {
+			writeJSONError(w, http.StatusNotFound, "user not found")
+			return
+		}
+		if req.Enabled != nil {
+			updated, _, err := s.store.SetUserEnabled(id, *req.Enabled)
+			if err != nil {
+				writeJSONError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			rec = updated
+		}
+		if req.ExpiresAt != nil {
+			if *req.ExpiresAt < 0 {
+				writeJSONError(w, http.StatusBadRequest, "expires_at must be >= 0")
+				return
+			}
+			updated, _, err := s.store.SetUserExpiresAt(id, *req.ExpiresAt)
+			if err != nil {
+				writeJSONError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			rec = updated
+		}
+		syncErr := s.syncUserState(r.Context(), rec)
+		resp := map[string]any{
+			"status":     "ok",
+			"id":         rec.ID,
+			"enabled":    rec.Enabled,
+			"expires_at": rec.ExpiresAt,
+			"synced":     syncErr == nil,
+		}
+		if syncErr != nil {
+			resp["sync_error"] = syncErr.Error()
+		}
+		writeJSON(w, http.StatusOK, resp)
 		return
 	}
 	if r.Method != http.MethodDelete {
