@@ -60,7 +60,7 @@ jobs:
         run: |
           mkdir -p release
           cd backend
-          go build -trimpath -ldflags="-s -w" -o "../release/aetheria-panel-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" .
+          go build -trimpath -ldflags="-s -w -X main.panelVersion=${GITHUB_REF_NAME:-dev}" -o "../release/aetheria-panel-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" .
           cd ../release
           sha256sum "aetheria-panel-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}" > "aetheria-panel-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.ext }}.sha256"
       - name: Publish Release Asset

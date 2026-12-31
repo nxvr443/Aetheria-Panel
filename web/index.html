@@ -950,6 +950,12 @@
             <dd id="healthStatus" class="kv-val">-</dd>
             <dt class="kv-key">Version</dt>
             <dd id="healthVersion" class="kv-val">-</dd>
+            <dt class="kv-key">Panel version</dt>
+            <dd class="kv-val" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span id="panelVersionVal">-</span>
+              <button type="button" id="checkUpdateBtn" class="btn btn-sm">Check updates</button>
+              <button type="button" id="applyUpdateBtn" class="btn btn-primary btn-sm hidden">Update now</button>
+            </dd>
             <dt class="kv-key">Transport mode</dt>
             <dd id="healthObfs" class="kv-val">-</dd>
             <dt class="kv-key">Strict STUN gate</dt>
@@ -1394,6 +1400,7 @@
       function renderHealth() {
         $("healthStatus").textContent = state.health.status || "ok";
         $("healthVersion").textContent = state.health.version || "-";
+        $("panelVersionVal").textContent = state.health.panel_version || "-";
         $("healthObfs").textContent = state.health.obfs || "webrtc";
         $("healthStrict").textContent = state.health.strict ? "enabled" : "disabled";
         $("healthUptime").textContent = formatDuration(state.health.uptime_sec || 0);
@@ -1625,6 +1632,57 @@
         state.baseUrl = "";
         state.secret = "";
         enterShell();
+      });
+
+      let pendingUpdateVersion = "";
+      $("checkUpdateBtn").addEventListener("click", async () => {
+        if (state.demo) {
+          showToast("Demo mode: panel is up to date");
+          return;
+        }
+        const btn = $("checkUpdateBtn");
+        btn.disabled = true;
+        try {
+          const st = await apiFetch("/api/update?force=1");
+          $("panelVersionVal").textContent = st.current_version || "-";
+          if (st.error) {
+            showToast("Update check failed: " + st.error, true);
+          } else if (st.update_available && st.latest_version) {
+            pendingUpdateVersion = st.latest_version;
+            $("panelVersionVal").textContent = st.current_version + " -> " + st.latest_version;
+            $("applyUpdateBtn").classList.remove("hidden");
+            showToast("Update available: " + st.latest_version);
+          } else {
+            pendingUpdateVersion = "";
+            $("applyUpdateBtn").classList.add("hidden");
+            showToast("Panel is up to date (" + (st.current_version || "-") + ")");
+          }
+        } catch (err) {
+          showToast("Update check failed: " + err.message, true);
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      $("applyUpdateBtn").addEventListener("click", async () => {
+        if (!pendingUpdateVersion) return;
+        if (!confirm("Download and install Aetheria-Panel " + pendingUpdateVersion + " (SHA-256 verified) and restart?")) return;
+        const btn = $("applyUpdateBtn");
+        btn.disabled = true;
+        try {
+          const resp = await apiFetch("/api/update/apply", { method: "POST" });
+          if (resp.status === "updated") {
+            showToast("Updated to " + resp.version + ", restarting...");
+            btn.classList.add("hidden");
+            setTimeout(refreshAll, 3000);
+          } else {
+            showToast("Already up to date");
+          }
+        } catch (err) {
+          showToast("Update failed: " + err.message, true);
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       $("disconnectBtn").addEventListener("click", () => disconnect(""));

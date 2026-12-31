@@ -20,6 +20,7 @@ type Server struct {
 	store      *Store
 	core       *CoreClient
 	bot        *BotManager
+	updater    *Updater
 	panelToken string
 	webDir     string
 	publicHost string
@@ -70,6 +71,7 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"status":         status,
+		"panel_version":  panelVersion,
 		"core_connected": connected,
 		"synced_users":   synced,
 		"privacy_mode":   s.store.GetSettings().PrivacyMode,
@@ -446,10 +448,52 @@ func (s *Server) handleBotToggle(enabled bool) http.HandlerFunc {
 	}
 }
 
+func (s *Server) handleUpdate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if s.updater == nil {
+		s.updater = NewUpdater()
+	}
+	force := r.URL.Query().Get("force") == "1" || r.URL.Query().Get("force") == "true"
+	writeJSON(w, http.StatusOK, s.updater.Check(r.Context(), force))
+}
+
+func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+	if s.updater == nil {
+		s.updater = NewUpdater()
+	}
+	st, err := s.updater.Apply(r.Context())
+	if err != nil {
+		writeJSONError(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	if !st.UpdateAvailable {
+		writeJSON(w, http.StatusOK, map[string]any{"status": "up_to_date", "version": st.CurrentVersion})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"status":  "updated",
+		"version": st.LatestVersion,
+		"restart": true,
+	})
+	go func() {
+		time.Sleep(1 * time.Second)
+		os.Exit(0)
+	}()
+}
+
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/api/health", s.requireAuth(s.handleHealth))
+	mux.HandleFunc("/api/update", s.requireAuth(s.handleUpdate))
+	mux.HandleFunc("/api/update/apply", s.requireAuth(s.handleUpdateApply))
 	mux.HandleFunc("/api/settings", s.requireAuth(s.handleSettings))
 	mux.HandleFunc("/api/users", s.requireAuth(s.handleUsers))
 	mux.HandleFunc("/api/users/", s.requireAuth(s.handleUserByID))
@@ -514,6 +558,7 @@ func main() {
 		store:      store,
 		core:       core,
 		bot:        botMgr,
+		updater:    NewUpdater(),
 		panelToken: panelToken,
 		webDir:     webDir,
 		publicHost: publicHost,
